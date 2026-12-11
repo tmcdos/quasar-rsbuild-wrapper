@@ -16,9 +16,9 @@ export default function exports(content)
 
     const newLineIndex = content.indexOf('\n', useIndex) + 1;
     return (
-      content.substring(0, newLineIndex) +
+      content.slice(0, newLineIndex) +
       prefix +
-      content.substring(newLineIndex)
+      content.slice(newLineIndex)
     );
   }
 

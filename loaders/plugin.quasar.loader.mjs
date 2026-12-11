@@ -1,8 +1,8 @@
-import { dirname, resolve } from 'node:path';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+const __dirname = path.dirname(__filename);
 
 function getVueRules(compiler)
 {
@@ -16,7 +16,7 @@ function getVueRules(compiler)
           rule: { ...rule }
         }
       : null
-  )).filter(v => v != null);
+  )).filter(v => v);
 }
 
 export default class QuasarLoaderPlugin
@@ -30,7 +30,7 @@ export default class QuasarLoaderPlugin
   {
     const vueRules = getVueRules(compiler);
 
-    if (!vueRules.length)
+    if (vueRules.length === 0)
     {
       throw new Error(
         `[QuasarLoaderPlugin Error] No matching rule for vue-loader found.\n` +
@@ -58,7 +58,7 @@ export default class QuasarLoaderPlugin
       {
         use: [
           {
-            loader: resolve(__dirname, 'quasar.loader.mjs'),
+            loader: path.resolve(__dirname, 'quasar.loader.mjs'),
             options:
             {
               attrsMatch: this.options.attrsMatch || [],

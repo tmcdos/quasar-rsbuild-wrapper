@@ -1,4 +1,4 @@
-import { dirname, resolve } from 'node:path';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { customAlphabet } from 'nanoid';
@@ -8,7 +8,7 @@ import { compileTemplate, parse as parseComponent } from 'vue/compiler-sfc';
 
 const customID = customAlphabet('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', 20);
 const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+const __dirname = path.dirname(__filename);
 
 const compRegex = new RegExp(autoImportData.regex.components, 'g');
 //const dirRegex = new RegExp(autoImportData.regex.directives, 'g');
@@ -37,7 +37,11 @@ export default async function quasarLoaderFunc(content, sourceMap)
 
   if (!this.resourceQuery)
   {
-    const readFile = pathName => new Promise((resolved, reject) =>
+    /**
+     * @param {string} pathName
+     * @return {Promise<string>}
+     */
+    const readFile = (pathName) => new Promise((resolved, reject) =>
     {
       this.fs.readFile(pathName, function getFileContent(err, data)
       {
@@ -47,7 +51,7 @@ export default async function quasarLoaderFunc(content, sourceMap)
         }
         else
         {
-          resolved(data);
+          resolved(data.toString('utf8'));
         }
       });
     });
@@ -56,7 +60,7 @@ export default async function quasarLoaderFunc(content, sourceMap)
 
     const tags = new Set();
     const attrs = new Set();
-    const file = (await readFile(this.resourcePath)).toString('utf8');
+    const file = await readFile(this.resourcePath);
     const { descriptor: component } = parseComponent(file, { filename: this.resourcePath });
     if (component.template)
     {
@@ -67,7 +71,7 @@ export default async function quasarLoaderFunc(content, sourceMap)
       {
         const externalFile = (await new Promise((resolved, reject) =>
         {
-          this.resolve(dirname(this.resourcePath), component.template.src, (err, result) =>
+          this.resolve(path.dirname(this.resourcePath), component.template.src, (err, result) =>
           {
             if (err)
             {
@@ -80,7 +84,7 @@ export default async function quasarLoaderFunc(content, sourceMap)
           });
         }
         ));
-        templateContent = (await readFile(externalFile)).toString('utf8');
+        templateContent = await readFile(externalFile);
       }
 
       // Compile template and inspect the AST using Vue 3 compilerOptions
@@ -120,12 +124,9 @@ export default async function quasarLoaderFunc(content, sourceMap)
                     node.props.forEach((prop) =>
                     {
                       // In Vue 3 AST, NodeTypes.DIRECTIVE = 7
-                      if (prop.type === 7)
+                      if (prop.type === 7 && autoImportData.importName['v-' + prop.name])
                       {
-                        if (autoImportData.importName['v-' + prop.name])
-                        {
-                          attrs.add('v-' + prop.name);
-                        }
+                        attrs.add('v-' + prop.name);
                       }
                     });
                   }
@@ -140,19 +141,19 @@ export default async function quasarLoaderFunc(content, sourceMap)
     }
     let importStatements = '';
     let installStatements = '';
-    if (tags.size)
+    if (tags.size > 0)
     {
       const comp = Array.from(tags).map(name => autoImportData.importName[name]);
       importStatements += transform(comp, importTransformation);
       installStatements += `qInstall(script, 'components', {${comp.join(',')}});`;
     }
-    if (attrs.size)
+    if (attrs.size > 0)
     {
       const dir = Array.from(attrs).map(name => autoImportData.importName[name]);
       importStatements += transform(dir, importTransformation);
       installStatements += `qInstall(script, 'directives', {${dir.join(',')}});`;
     }
-    const from = JSON.stringify(resolve(__dirname, './runtime.auto-import.mjs'));
+    const from = JSON.stringify(path.resolve(__dirname, './runtime.auto-import.mjs'));
     // stringifyRequest needed so it doesn't
     // mess up consistency of hashes between builds
     const newContent = (tags.size + attrs.size)

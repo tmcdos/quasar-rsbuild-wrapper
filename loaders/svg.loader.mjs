@@ -1,21 +1,14 @@
-'use strict';
-
-import { compile } from '@vue/compiler-dom';
+import { compile } from '@vue/compiler-dom'; // rslint-disable-line node/no-extraneous-import
 import { optimize } from 'svgo';
 
 function svgToVue(content, options = {})
 {
   const { svgoConfig = {}, svgoPath = null } = options;
 
-  let result = content;
-
-  if (svgoConfig !== false)
-  {
-    result = optimize(content, {
+  const result = svgoConfig !== false ? optimize(content, {
       ...svgoConfig,
       path: svgoPath,
-    }).data;
-  }
+    }).data : content;
 
   // Compile SVG string into Vue 3 render function code
   const { code } = compile(result, {

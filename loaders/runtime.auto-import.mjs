@@ -5,9 +5,9 @@
  * Warning! This file does NOT get transpiled by Babel
  * but is included into the UI code.
  *
- * @param {component} Vue Component object
- * @param {type}      One of 'components' or 'directives'
- * @param {items}     Object containing components or directives
+ * @param {Object} component - Vue Component object
+ * @param {'components'|'directives'} type - One of 'components' or 'directives'
+ * @param {Object} items - Object containing components or directives
  */
 export default function qInstall(component, type, items)
 {

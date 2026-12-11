@@ -1,6 +1,6 @@
-'use strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, normalize, resolve, sep } from 'node:path';
+import { createRequire } from 'node:module';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { loadEnv } from '@rsbuild/core';
@@ -9,7 +9,6 @@ import { pluginSass } from '@rsbuild/plugin-sass';
 import { pluginVue } from '@rsbuild/plugin-vue';
 import dotenvExpand from 'dotenv-expand';
 import { Eta } from 'eta/core';
-import { createRequire } from 'module';
 import postcssWindicss from 'postcss-windicss';
 import transformAssetUrls from 'quasar/dist/transforms/loader-asset-urls.json' with { type: 'json' };
 import pkgQuasar from 'quasar/package.json';
@@ -19,7 +18,7 @@ import pkgRouter from 'vue-router/package.json';
 import QuasarLoaderPlugin from './loaders/plugin.quasar.loader.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+const __dirname = path.dirname(__filename);
 const CWD = process.cwd();
 
 const quasarConfigList = [
@@ -31,16 +30,16 @@ const quasarConfigList = [
 function getMajorVersion(version)
 {
   const matches = version.match(/^(\d)\./);
-  return parseInt(matches[1], 10);
+  return Number.parseInt(matches[1], 10);
 }
 
 const extRE = /\.[m|c]?[j|t]s$/;
 function formatQuasarAssetPath(asset, type)
 {
   return asset.indexOf('/') !== -1
-    ? extRE.test(asset) === true
+    ? (extRE.test(asset) === true
       ? asset
-      : `${asset}.js`
+      : `${asset}.js`)
     : `quasar/${type}/${asset}.js`;
 }
 
@@ -48,7 +47,7 @@ function getQuasarConf(appDir, mode)
 {
   for (const name of quasarConfigList)
   {
-    const quasarConfigFilename = join(appDir, name);
+    const quasarConfigFilename = path.join(appDir, name);
     if (existsSync(quasarConfigFilename))
     {
       const require = createRequire(import.meta.url);
@@ -62,8 +61,8 @@ function getQuasarConf(appDir, mode)
           appPaths:
             {
               appDir: CWD,
-              srcDir: join(CWD, 'src'),
-              publicDir: join(CWD, 'public'),
+              srcDir: path.join(CWD, 'src'),
+              publicDir: path.join(CWD, 'public'),
             }
         };
         return {
@@ -73,7 +72,6 @@ function getQuasarConf(appDir, mode)
       }
     }
   }
-  return null;
 }
 
 function parseAssetProperty(prefix)
@@ -83,7 +81,7 @@ function parseAssetProperty(prefix)
     if (typeof asset === 'string')
     {
       return {
-        path: asset[0] === '~' ? asset.substring(1) : prefix + `/${asset}`
+        path: asset[0] === '~' ? asset.slice(1) : prefix + `/${asset}`
       };
     }
 
@@ -91,9 +89,9 @@ function parseAssetProperty(prefix)
       ...asset,
       path:
         typeof asset.path === 'string'
-          ? asset.path[0] === '~'
-            ? asset.path.substring(1)
-            : prefix + `/${asset.path}`
+          ? (asset.path[0] === '~'
+            ? asset.path.slice(1)
+            : prefix + `/${asset.path}`)
           : asset.path
     };
   };
@@ -111,6 +109,9 @@ export default function rsBuildQuasarConfig(objConfig, mode)
     objConfig.plugins = (objConfig.plugins || []).concat([
       {
         name: 'quasar-html',
+        /**
+         * @param {import('@rsbuild/core').RsbuildPluginAPI} api
+         */
         setup(api)
         {
           api.modifyHTML((html) =>
@@ -152,8 +153,8 @@ export default function rsBuildQuasarConfig(objConfig, mode)
         enable: process.env.NODE_ENV === 'development',
         stylelintPluginOptions:
           {
-            context: resolve(__dirname, 'src'),
-            configFile: resolve(__dirname, 'stylelint.config.mjs'),
+            context: path.resolve(__dirname, 'src'),
+            configFile: path.resolve(__dirname, 'stylelint.config.mjs'),
             files: '**/*.{vue,css,scss}',
             globbyOptions: { extension: false }, // otherwise "fastGlob" does not find anything if the folder contains brace(s)
             quiet: false,
@@ -297,7 +298,7 @@ export default function rsBuildQuasarConfig(objConfig, mode)
         // Group all Vue SFC files into a dedicated folder in the DevTools sources panel
         config.output.devtoolModuleFilenameTemplate = (info) =>
         {
-          const resPath = normalize(info.resourcePath).split(sep).join('/');
+          const resPath = path.normalize(info.resourcePath).split(path.sep).join('/');
           const isVue = resPath.match(/\.vue$/) && resPath.match(/^src/);
           const isGenerated = !!info.allLoaders;
 
@@ -324,7 +325,7 @@ export default function rsBuildQuasarConfig(objConfig, mode)
     let quasarSrcExt = 'css';
     // we need a custom loader to inject Quasar SASS variables because @import must be inserted after all @use and @forward - hard requirement by the SASS compiler
     let sassPrefix = `@import 'quasar/src/css/variables.sass';\n`;
-    let varsFilename = resolve(CWD, 'src/css/quasar.variables.scss');
+    let varsFilename = path.resolve(CWD, 'src/css/quasar.variables.scss');
     if (existsSync(varsFilename))
     {
       sassPrefix = `@import '~src/css/quasar.variables.scss', 'quasar/src/css/variables.sass';\n`;
@@ -332,7 +333,7 @@ export default function rsBuildQuasarConfig(objConfig, mode)
     }
     else
     {
-      varsFilename = resolve(CWD, 'src/css/quasar.variables.sass');
+      varsFilename = path.resolve(CWD, 'src/css/quasar.variables.sass');
       if (existsSync(varsFilename))
       {
         sassPrefix = `@import '~src/css/quasar.variables.sass', 'quasar/src/css/variables.sass';\n`;
@@ -347,7 +348,7 @@ export default function rsBuildQuasarConfig(objConfig, mode)
         .oneOf('sass')
         .after(utils.CHAIN_ID.ONE_OF?.CSS_MAIN)
         .use('quasar-scss-variables-loader')
-        .loader(resolve(__dirname, './loaders/quasar.sass-vars.loader.mjs'))
+        .loader(path.resolve(__dirname, './loaders/quasar.sass-vars.loader.mjs'))
         .options({
           prefix: sassPrefix,
         });
@@ -361,7 +362,7 @@ export default function rsBuildQuasarConfig(objConfig, mode)
         .type('javascript/auto')
         .resourceQuery(/(^|\?)int($|&)/) // component SVGs must be in the form src="@/images/example.svg?int" !!!!!
         .use('vue-svg-loader')
-        .loader(resolve(__dirname, './loaders/svg.loader.mjs'))
+        .loader(path.resolve(__dirname, './loaders/svg.loader.mjs'))
         .options({
           svgo:
             {
@@ -394,16 +395,16 @@ export default function rsBuildQuasarConfig(objConfig, mode)
     // set aliases
     objConfig.resolve = objConfig.resolve || {};
     objConfig.resolve.alias = Object.assign({
-      src: join(CWD, 'src'),
-      app: resolve(CWD),
-      components: join(CWD, 'src/components'),
-      layouts: join(CWD, 'src/layouts'),
-      pages: join(CWD, 'src/pages'),
-      views: join(CWD, 'src/views'),
-      assets: join(CWD, 'src/assets'),
-      css: join(CWD, 'src/css'),
-      boot: join(CWD, 'src/boot'),
-      stores: join(CWD, 'src/stores'),
+      src: path.join(CWD, 'src'),
+      app: path.resolve(CWD),
+      components: path.join(CWD, 'src/components'),
+      layouts: path.join(CWD, 'src/layouts'),
+      pages: path.join(CWD, 'src/pages'),
+      views: path.join(CWD, 'src/views'),
+      assets: path.join(CWD, 'src/assets'),
+      css: path.join(CWD, 'src/css'),
+      boot: path.join(CWD, 'src/boot'),
+      stores: path.join(CWD, 'src/stores'),
     }, objConfig.resolve.alias);
 
     // update jsconfig.json
@@ -418,7 +419,7 @@ export default function rsBuildQuasarConfig(objConfig, mode)
      stores: appPaths.resolve.src('stores')
      */
     // generate entry files
-    const tempDir = join(process.cwd(), '.quasar');
+    const tempDir = path.join(process.cwd(), '.quasar');
     if (!existsSync(tempDir))
     {
       mkdirSync(tempDir);
@@ -491,7 +492,7 @@ export default function rsBuildQuasarConfig(objConfig, mode)
     }
 
     // do we have a store?
-    const storePath = resolve(process.cwd(), entryConfig.sourceFiles.store);
+    const storePath = path.resolve(process.cwd(), entryConfig.sourceFiles.store);
     Object.assign(entryConfig.metaConf, {
       hasStore: existsSync(storePath + '.js') || existsSync(storePath + '.mjs') || existsSync(storePath + '.ts') || existsSync(storePath + '.mts'),
       storePackage: 'pinia'
@@ -508,11 +509,11 @@ export default function rsBuildQuasarConfig(objConfig, mode)
       'quasar-user-options.js'
     ].forEach(file =>
     {
-      const content = readFileSync(resolve(__dirname, `templates/${file}`), 'utf-8');
+      const content = readFileSync(path.resolve(__dirname, `templates/${file}`), 'utf-8');
       try
       {
         const compiled = eta.renderString(content, entryConfig);
-        writeFileSync(join(tempDir, file), compiled, 'utf-8');
+        writeFileSync(path.join(tempDir, file), compiled, 'utf-8');
       }
       catch (err)
       {
@@ -521,7 +522,7 @@ export default function rsBuildQuasarConfig(objConfig, mode)
       }
     });
     objConfig.source.entry = {
-      index: resolve(process.cwd(), '.quasar/client-entry.js')
+      index: path.resolve(process.cwd(), '.quasar/client-entry.js')
     };
   }
   return objConfig;
